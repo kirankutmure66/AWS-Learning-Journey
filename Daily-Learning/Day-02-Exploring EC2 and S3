@@ -1,0 +1,247 @@
+# AWS S3 Access from Local Machine and EC2
+
+## 1. Introduction
+
+AWS S3 can be accessed using AWS CLI from two environments:
+
+1. Local machine (Windows PowerShell).
+2. EC2 instance (Ubuntu).
+
+Both environments can access the same S3 bucket, provided they have the required IAM permissions.
+
+---
+
+## 2. Access S3 from Local Machine (Windows)
+
+### Step 1: Install AWS CLI
+
+Download AWS CLI for Windows:
+
+[https://awscli.amazonaws.com/AWSCLIV2.msi](https://awscli.amazonaws.com/AWSCLIV2.msi)
+
+Install it and verify:
+
+```powershell
+aws --version
+```
+
+### Step 2: Create an IAM User
+
+1. Open AWS Console.
+2. Navigate to IAM → Users → Create user.
+3. Enter username: `s3-local-user`.
+4. Create the user.
+5. Attach the required S3 permissions.
+
+For read-only access, you can use `AmazonS3ReadOnlyAccess`.
+
+### Step 3: Create Access Keys
+
+1. Open IAM → Users.
+2. Select `s3-local-user`.
+3. Go to Security credentials.
+4. Select Create access key.
+5. Choose the CLI use case.
+6. Save the Access Key ID and Secret Access Key securely.
+
+### Step 4: Configure AWS CLI
+
+Open PowerShell and execute:
+
+```powershell
+aws configure
+```
+
+Enter:
+
+```text
+AWS Access Key ID: YOUR_ACCESS_KEY
+AWS Secret Access Key: YOUR_SECRET_KEY
+Default region name: eu-north-1
+Default output format: json
+```
+
+### Step 5: Verify AWS Identity
+
+```powershell
+aws sts get-caller-identity
+```
+
+### Step 6: Access S3
+
+List all buckets:
+
+```powershell
+aws s3 ls
+```
+
+List bucket contents:
+
+```powershell
+aws s3 ls s3://your-bucket-name
+```
+
+Upload a file:
+
+```powershell
+aws s3 cp test.txt s3://your-bucket-name/
+```
+
+Download a file:
+
+```powershell
+aws s3 cp s3://your-bucket-name/test.txt .
+```
+
+---
+
+## 3. Access S3 from EC2 Instance (Ubuntu)
+
+For EC2, use an **IAM Role** instead of storing permanent access keys on the server.
+
+### Step 1: Create an IAM Role
+
+1. Open AWS Console → IAM.
+2. Navigate to Roles → Create role.
+3. Select AWS service as the trusted entity.
+4. Select EC2 as the use case.
+5. Attach the required S3 permissions.
+6. Enter role name: `EC2-S3-Access-Role`.
+7. Create the role.
+
+For read-only access, attach `AmazonS3ReadOnlyAccess`.
+
+### Step 2: Attach IAM Role to EC2
+
+1. Open AWS Console → EC2 → Instances.
+2. Select your running EC2 instance.
+3. Choose Actions → Security → Modify IAM role.
+4. Select `EC2-S3-Access-Role`.
+5. Update the IAM role.
+
+### Step 3: Connect to EC2
+
+From Windows PowerShell:
+
+```powershell
+ssh -i "first_task.pem" ubuntu@YOUR_EC2_PUBLIC_DNS
+```
+
+After successful connection:
+
+```bash
+ubuntu@ip-172-31-47-55:~$
+```
+
+### Step 4: Install AWS CLI on Ubuntu
+
+Update packages:
+
+```bash
+sudo apt update
+sudo apt install unzip curl -y
+```
+
+Download AWS CLI:
+
+```bash
+curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
+```
+
+Extract:
+
+```bash
+unzip awscliv2.zip
+```
+
+Install:
+
+```bash
+sudo ./aws/install
+```
+
+Verify:
+
+```bash
+aws --version
+```
+
+### Step 5: Verify IAM Role Access
+
+```bash
+aws sts get-caller-identity
+```
+
+The returned ARN should identify the assumed IAM role.
+
+**Note:** Do not run `aws configure` when using the EC2 IAM Role. AWS automatically provides temporary credentials through the instance profile.
+
+### Step 6: Access S3
+
+List buckets:
+
+```bash
+aws s3 ls
+```
+
+List bucket contents:
+
+```bash
+aws s3 ls s3://your-bucket-name
+```
+
+Download a file:
+
+```bash
+aws s3 cp s3://your-bucket-name/test.txt .
+```
+
+Upload a file (requires write permissions):
+
+```bash
+aws s3 cp test.txt s3://your-bucket-name/
+```
+
+---
+
+## 4. Difference Between Local Machine and EC2 Access
+
+| Feature              | Local Machine                 | EC2 Instance             |
+| -------------------- | ----------------------------- | ------------------------ |
+| Operating System     | Windows                       | Ubuntu                   |
+| AWS CLI Installation | Windows Installer             | Linux Installer          |
+| Authentication       | IAM User Access Keys          | IAM Role                 |
+| Credentials          | Configured locally            | Temporary credentials    |
+| `aws configure`      | Required for access-key setup | Not needed with IAM Role |
+| S3 Access            | Yes                           | Yes                      |
+
+---
+
+## 5. Common Errors
+
+| Error                        | Reason                                  |
+| ---------------------------- | --------------------------------------- |
+| Unable to locate credentials | Credentials are missing or unavailable  |
+| AccessDenied                 | Insufficient IAM permissions            |
+| aws: command not found       | AWS CLI is not installed or not in PATH |
+| NoSuchBucket                 | Incorrect bucket name                   |
+
+---
+
+## 6. Security Best Practices
+
+- Never upload AWS access keys to GitHub.
+- Never upload `.pem` private key files.
+- Use IAM Roles for EC2 instances.
+- Follow the principle of least privilege.
+- Avoid using root account credentials for everyday operations.
+
+---
+
+## 7. Key Learnings
+
+1. AWS CLI allows access to AWS services from a terminal.
+2. Local machines can authenticate using IAM user access keys.
+3. EC2 instances can access AWS services using IAM Roles.
+4. Both environments can access the same S3 bucket.
+5. IAM permissions control which AWS operations are allowed.
