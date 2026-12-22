@@ -1,0 +1,356 @@
+# AWS RDS  – Hands-on Learning
+
+## 1. Introduction
+
+Today I explored two AWS database services:
+
+1. **Amazon RDS:** A managed relational database service.
+2. **Amazon DynamoDB:** A fully managed NoSQL database service.
+
+### Amazon RDS
+
+Amazon Relational Database Service (RDS) allows us to create and manage relational databases in AWS.
+
+Supported database engines include:
+- MySQL
+- PostgreSQL
+- MariaDB
+- Oracle
+- Microsoft SQL Server
+- Amazon Aurora
+
+### Amazon DynamoDB
+
+DynamoDB is a fully managed NoSQL database service. It stores data in a key-value and document-oriented format.
+
+**Difference:**
+
+| RDS | DynamoDB |
+|---|---|
+| Relational database | NoSQL database |
+| Tables with rows and columns | Tables with items and attributes |
+| Uses SQL | Uses key-value/document operations |
+| Supports relationships and joins (depending on engine) | Does not use traditional SQL joins |
+| Example: MySQL | Example: DynamoDB |
+
+---
+
+# 2. Create an Amazon RDS Database
+
+### Step 1: Open RDS
+
+1. Sign in to AWS Management Console.
+2. Search for **RDS**.
+3. Open Amazon RDS.
+4. Click **Create database**.
+
+### Step 2: Configure Database
+
+1. Select **Full configuration**.
+2. Choose the database engine, such as MySQL.
+3. Select the appropriate engine version.
+4. Choose a database template.
+5. Enter the DB instance identifier.
+6. Set the master username.
+7. Create and save the master password securely.
+8. Configure instance class, storage and connectivity.
+9. Review the settings and click **Create database**.
+
+**Important:** The master username and password are required when connecting to the database.
+
+### Step 3: Wait for Database Creation
+
+Wait until the RDS database status becomes **Available**.
+
+After creation, note these details:
+- Endpoint
+- Port number (MySQL default: 3306)
+- Master username
+- Database name (if configured)
+
+The endpoint is the hostname used to connect to the database.
+
+---
+
+# 3. Create an EC2 Instance
+
+We will use an EC2 instance as a client machine to connect to RDS.
+
+### Step 1: Launch EC2
+
+1. Open AWS Console.
+2. Search for EC2.
+3. Click Launch Instance.
+4. Enter an instance name.
+5. Select Ubuntu as the operating system.
+6. Select an instance type.
+7. Create or select a key pair.
+8. Configure network settings.
+9. Launch the instance.
+
+### Step 2: Connect to EC2 using SSH
+
+Open Windows PowerShell and navigate to the folder containing your `.pem` file.
+
+```powershell
+cd Downloads
+```
+
+Connect using SSH:
+
+```powershell
+ssh -i "first_task.pem" ubuntu@YOUR_EC2_PUBLIC_DNS
+```
+
+After successful connection, the terminal displays something similar to:
+
+```bash
+ubuntu@ip-172-31-47-55:~$
+```
+
+Now you are inside your Ubuntu EC2 instance.
+
+---
+
+# 4. Connect RDS with EC2
+
+We need to configure network access so that EC2 can communicate with RDS.
+
+### Step 1: Configure RDS Connectivity
+
+1. Open AWS Console → RDS.
+2. Select your database.
+3. Open the Connectivity & security section.
+4. Configure the EC2 connection using the **Connect to an EC2 compute resource** option, if available.
+5. Select your created EC2 instance and complete the connection setup.
+
+This can help configure the required network connectivity.
+
+### Step 2: Configure RDS Security Group
+
+Check the security group attached to RDS.
+
+Add an inbound rule:
+
+| Setting | Value |
+|---|---|
+| Type | MySQL/Aurora |
+| Protocol | TCP |
+| Port | 3306 |
+| Source | EC2 security group |
+
+**Important:** Allow port 3306 only from your EC2 security group, not from the entire internet (`0.0.0.0/0`).
+
+### Step 3: IAM Role (Optional)
+
+An IAM Role can be attached to EC2 when the instance needs permission to access other AWS services.
+
+However, **an IAM Role is not required for ordinary MySQL database authentication to RDS** when using username and password authentication.
+
+For this exercise, the RDS security group controls network access, and the database username/password authenticate the MySQL connection.
+
+---
+
+# 5. Install MySQL Client on EC2
+
+After connecting to EC2, install the MySQL client.
+
+Update the package list:
+
+```bash
+sudo apt update
+```
+
+Install MySQL client:
+
+```bash
+sudo apt install mysql-client -y
+```
+
+Verify installation:
+
+```bash
+mysql --version
+```
+
+The MySQL client allows us to communicate with the RDS MySQL database from EC2.
+
+---
+
+# 6. Connect EC2 to RDS MySQL
+
+### Step 1: Get RDS Endpoint
+
+1. Open AWS Console → RDS.
+2. Select your MySQL database.
+3. Go to Connectivity & security.
+4. Copy the database endpoint.
+
+### Step 2: Execute MySQL Connection Command
+
+Inside the EC2 terminal, execute:
+
+```bash
+mysql -h YOUR_RDS_ENDPOINT -P 3306 -u YOUR_MASTER_USERNAME -p
+```
+
+Example:
+
+```bash
+mysql -h mydatabase.abcdefgh.eu-north-1.rds.amazonaws.com -P 3306 -u admin -p
+```
+
+Enter the master password when prompted.
+
+If the connection is successful, you will see:
+
+```sql
+mysql>
+```
+
+This means your EC2 instance is successfully connected to the RDS MySQL database.
+
+---
+
+# 7. Perform Database Operations
+
+After connecting, you can execute SQL commands.
+
+### Create Database
+
+```sql
+CREATE DATABASE company;
+```
+
+### Show Databases
+
+```sql
+SHOW DATABASES;
+```
+
+### Select Database
+
+```sql
+USE company;
+```
+
+### Create Table
+
+```sql
+CREATE TABLE employees (
+    id INT PRIMARY KEY,
+    name VARCHAR(100),
+    department VARCHAR(100)
+);
+```
+
+### Insert Data
+
+```sql
+INSERT INTO employees
+VALUES (1, 'Rahul', 'IT');
+```
+
+### Display Data
+
+```sql
+SELECT * FROM employees;
+```
+
+### Update Data
+
+```sql
+UPDATE employees
+SET department = 'HR'
+WHERE id = 1;
+```
+
+### Delete Data
+
+```sql
+DELETE FROM employees
+WHERE id = 1;
+```
+
+### Exit MySQL
+
+```sql
+EXIT;
+```
+
+---
+
+# 8. Overall Architecture
+
+```text
+Windows Local Machine
+        |
+        | SSH using .pem file
+        v
+   EC2 Instance
+   (Ubuntu Linux)
+        |
+        | MySQL Client
+        | TCP Port 3306
+        v
+   Amazon RDS
+   (MySQL Database)
+        |
+        v
+   SQL Operations
+   CREATE / INSERT / UPDATE / DELETE
+```
+
+---
+
+# 9. Important Concepts Learned
+
+| Concept | Explanation |
+|---|---|
+| Amazon RDS | Managed relational database service |
+| DynamoDB | Managed NoSQL database service |
+| EC2 | Virtual server in AWS |
+| Endpoint | Hostname used to connect to RDS |
+| Port 3306 | Default MySQL communication port |
+| MySQL Client | Tool used to connect to MySQL |
+| Security Group | Controls inbound and outbound network traffic |
+| IAM Role | Grants AWS permissions to EC2 |
+| Master Username | Main database administrator username |
+| Master Password | Password used for database authentication |
+
+---
+
+# 10. Interview Questions
+
+**Q1. What is Amazon RDS?**
+
+Amazon RDS is a managed relational database service provided by AWS.
+
+**Q2. What is DynamoDB?**
+
+DynamoDB is a fully managed NoSQL database service provided by AWS.
+
+**Q3. What is the default MySQL port?**
+
+3306.
+
+**Q4. Why do we use EC2 with RDS?**
+
+EC2 can run applications or database clients that communicate with an RDS database.
+
+**Q5. What is an RDS endpoint?**
+
+It is the hostname used by applications or clients to connect to an RDS database.
+
+**Q6. Why do we configure security groups?**
+
+Security groups control network traffic and allow only authorized connections.
+
+**Q7. Is an IAM Role required to connect EC2 to RDS using MySQL username and password?**
+
+No. Network access and database authentication are sufficient for this connection method.
+
+---
+
+
+**Learning Source:** Train with Shubham – AWS Learning
